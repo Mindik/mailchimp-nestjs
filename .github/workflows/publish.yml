@@ -1,4 +1,4 @@
-name: Publish to npm
+name: Stage release on npm
 
 on:
   release:
@@ -29,7 +29,7 @@ jobs:
     needs: validate
     uses: ./.github/workflows/ci.yml
 
-  publish:
+  stage:
     needs: verify
     runs-on: ubuntu-latest
     permissions:
@@ -41,14 +41,23 @@ jobs:
           name: npm-package
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
+          # Node 24.18.0 bundles npm 11.16.0. Staging requires npm 11.15.0 or later.
+          node-version: '^24.18.0'
           check-latest: true
           package-manager-cache: false
-      - name: Publish the tested tarball using npm trusted publishing
+      - name: Stage the tested tarball for approval on npm
         shell: bash
         run: |
           version="${GITHUB_REF_NAME#v}"
           archive="./mindik-mailchimp-nestjs-$version.tgz"
           tar -xOf "$archive" package/package.json | jq -e --arg version "$version" '
             .name == "@mindik/mailchimp-nestjs" and .version == $version'
-          npm publish "$archive" --access public --ignore-scripts
+          npm stage publish "$archive" --access public --ignore-scripts
+
+          {
+            echo "Staged **@mindik/mailchimp-nestjs@$version** for review on [npm](https://www.npmjs.com/)."
+            echo
+            echo "In **Staged Packages**, verify the SHA-1 checksum below and approve with 2FA to publish."
+            echo
+            sha1sum "$archive"
+          } >> "$GITHUB_STEP_SUMMARY"

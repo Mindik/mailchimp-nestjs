@@ -260,9 +260,10 @@ The consumer test builds and packs the library, installs the tarball into a temp
 
 ### Releasing to npm
 
-1. Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for `@mindik/mailchimp-nestjs` with GitHub Actions, repository `Mindik/mailchimp-nestjs` and workflow `publish.yml`.
+1. Enable 2FA on your npm account. Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for `@mindik/mailchimp-nestjs` with GitHub Actions, repository `Mindik/mailchimp-nestjs` and workflow `publish.yml`. Leave **Environment name** blank and both **Allow npm publish** and **Allow npm dist-tag** unchecked.
 2. Merge the version and changelog changes into `main`. As the repository owner, publish a stable GitHub Release from `main` with a tag matching `package.json`, such as `v2.0.0`.
-3. Check the [publish workflow](https://github.com/Mindik/mailchimp-nestjs/actions/workflows/publish.yml). It runs CI and publishes the tested tarball to npm. Prereleases are skipped.
+3. Check the [release workflow](https://github.com/Mindik/mailchimp-nestjs/actions/workflows/publish.yml). It runs CI and stages the tested tarball on npm for review. Prereleases are skipped.
+4. Open [Staged Packages](https://docs.npmjs.com/staged-publishing/#review-a-staged-package) in your npm account settings. Match the package name, version and SHA-1 checksum against the workflow summary, then click **Approve** and confirm with 2FA. The version becomes public only after approval.
 
 ## License
 
