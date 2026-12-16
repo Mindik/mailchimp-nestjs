@@ -234,7 +234,8 @@ Version 1.2.4 targets NestJS 8–10. Upgrade to NestJS 12, use a [supported Node
 | `client.pingPong()`                         | `client.users.ping()`                                                                |
 | `MailchimpOptions` as a string              | `MailchimpOptions` is the factory result. Use `MailchimpModuleOptions` for `forRoot` |
 | `MailchimpAsyncOptions`                     | `MailchimpModuleAsyncOptions` with one strategy. Use `inject` only with `useFactory` |
-| `MAILCHIMP_OPTIONS`, `connectionFactory`    | Removed. Inject `MAILCHIMP_TOKEN` to access the client                               |
+| `MAILCHIMP_OPTIONS`                         | Removed. Read the API key from your application configuration                        |
+| `connectionFactory`                         | Removed. Inject the SDK client with `@Inject(MAILCHIMP_TOKEN)`                       |
 
 Check that your API key is a non-blank string before startup. Type the injected client in your application as shown in the [quick start](#quick-start).
 
