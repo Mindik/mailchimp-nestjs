@@ -1,0 +1,6 @@
+{
+  "ignorePatterns": ["dist", "coverage"],
+  "rules": {
+    "typescript/no-explicit-any": "error"
+  }
+}

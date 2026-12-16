@@ -1,6 +1,10 @@
-export * from './mailchimp.module';
-export * from './mailchimp.constants';
-export * from './mailchimp.decorator';
-export * from './mailchimp.interfaces';
-export * from './mailchimp.module';
-export * from './mailchimp.service';
+export { MailchimpModule } from './mailchimp.module.js';
+export { InjectMailchimp } from './mailchimp.decorator.js';
+export { MAILCHIMP_TOKEN } from './mailchimp.constants.js';
+
+export type {
+  MailchimpOptions,
+  MailchimpModuleOptions,
+  MailchimpModuleAsyncOptions,
+  MailchimpOptionsFactory,
+} from './mailchimp.options.js';

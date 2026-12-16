@@ -1,76 +1,71 @@
-import { DynamicModule, Global, Module, Provider } from '@nestjs/common';
-import { MAILCHIMP_OPTIONS, MAILCHIMP_TOKEN } from './mailchimp.constants';
 import {
-  MailchimpAsyncOptions,
+  ConfigurableModuleBuilder,
+  type DynamicModule,
+  Module,
+} from '@nestjs/common';
+import mailchimp from '@mailchimp/mailchimp_transactional';
+import { MAILCHIMP_TOKEN } from './mailchimp.constants.js';
+import type {
+  MailchimpModuleAsyncOptions,
+  MailchimpModuleOptions,
   MailchimpOptions,
-  MailchimpOptionsFactory,
-} from './mailchimp.interfaces';
-import { MailchimpService } from './mailchimp.service';
+} from './mailchimp.options.js';
 
-export const connectionFactory = {
-  provide: MAILCHIMP_TOKEN,
-  useFactory: (mailchimpService) => mailchimpService.instance(),
-  inject: [MailchimpService],
-};
+// Nest's deep-hash mode cannot distinguish keys captured by identical factories.
+const { ConfigurableModuleClass, MODULE_OPTIONS_TOKEN } =
+  new ConfigurableModuleBuilder<MailchimpOptions>({ alwaysTransient: true })
+    .setFactoryMethodName('createMailchimpOptions')
+    .build();
 
-@Global()
+function createClient(options: MailchimpOptions) {
+  const apiKey = options?.apiKey;
+  if (typeof apiKey !== 'string' || !apiKey.trim()) {
+    throw new Error('MailchimpModule: API key is required.');
+  }
+
+  if (options.isGlobal !== undefined) {
+    throw new Error(
+      'MailchimpModule: set isGlobal on forRootAsync, outside the factory.',
+    );
+  }
+
+  return mailchimp(apiKey);
+}
+
 @Module({
-  providers: [connectionFactory, MailchimpService],
-  exports: [connectionFactory, MailchimpService],
+  providers: [
+    {
+      provide: MAILCHIMP_TOKEN,
+      useFactory: createClient,
+      inject: [MODULE_OPTIONS_TOKEN],
+    },
+  ],
+  exports: [MAILCHIMP_TOKEN],
 })
 export class MailchimpModule {
-  /**
-   * Registers a configured Mailchimp Module for import into the current module
-   */
-  public static forRoot(options: MailchimpOptions): DynamicModule {
-    return {
-      module: MailchimpModule,
-      providers: [{ provide: MAILCHIMP_OPTIONS, useValue: options }],
-    };
+  static forRoot(options: MailchimpModuleOptions): DynamicModule {
+    // Keep the key out of the serializable dynamic module metadata.
+    const { apiKey, isGlobal } = options ?? {};
+    return this.forRootAsync({ isGlobal, useFactory: () => ({ apiKey }) });
   }
 
-  /**
-   * Registers a configured Mailchimp Module for import into the current module
-   * using dynamic options (factory, etc)
-   */
-  public static forRootAsync(options: MailchimpAsyncOptions): DynamicModule {
-    return {
-      module: MailchimpModule,
-      imports: options.imports ?? [],
-      providers: [...this.createProviders(options)],
-    };
-  }
+  static forRootAsync(options: MailchimpModuleAsyncOptions): DynamicModule {
+    const strategies = [
+      options?.useFactory,
+      options?.useClass,
+      options?.useExisting,
+    ].filter((strategy) => strategy !== undefined);
 
-  private static createProviders(options: MailchimpAsyncOptions): Provider[] {
-    if (options.useExisting || options.useFactory) {
-      return [this.createOptionsProvider(options)];
-    }
-
-    return [
-      this.createOptionsProvider(options),
-      {
-        provide: options.useClass,
-        useClass: options.useClass,
-      },
-    ];
-  }
-
-  private static createOptionsProvider(
-    options: MailchimpAsyncOptions,
-  ): Provider {
-    if (options.useFactory) {
-      return {
-        provide: MAILCHIMP_OPTIONS,
-        useFactory: options.useFactory,
-        inject: options.inject || [],
-      };
+    if (strategies.length !== 1 || typeof strategies[0] !== 'function') {
+      throw new Error(
+        'MailchimpModule: provide exactly one of useFactory, useClass or useExisting.',
+      );
     }
 
     return {
-      provide: MAILCHIMP_OPTIONS,
-      useFactory: async (optionsFactory: MailchimpOptionsFactory) =>
-        await optionsFactory.createMailchimpOptions(),
-      inject: [options.useExisting || options.useClass],
+      ...ConfigurableModuleClass.registerAsync(options),
+      module: this,
+      global: options.isGlobal ?? true,
     };
   }
 }

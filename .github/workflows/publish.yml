@@ -1,20 +1,54 @@
-name: Publish NPM
+name: Publish to npm
 
 on:
-  workflow_dispatch:
-  
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
 jobs:
-  publish:
-    if: ${{ github.ref == 'refs/heads/main' && github.actor == github.repository_owner}}
+  validate:
+    if: >-
+      github.repository == 'Mindik/mailchimp-nestjs' &&
+      github.actor == github.repository_owner &&
+      !github.event.release.prerelease
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
-      - run: npm ci
-      - run: npm run test
-      - run: npm run build
-      - uses: JS-DevTools/npm-publish@v3
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a stable package version tagged on main
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$GITHUB_REF_NAME" = "v$(jq -r .version package.json)"
+
+  verify:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          token: ${{ secrets.NPM_TOKEN }}
+          name: npm-package
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          check-latest: true
+          package-manager-cache: false
+      - name: Publish the tested tarball using npm trusted publishing
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          archive="./mindik-mailchimp-nestjs-$version.tgz"
+          tar -xOf "$archive" package/package.json | jq -e --arg version "$version" '
+            .name == "@mindik/mailchimp-nestjs" and .version == $version'
+          npm publish "$archive" --access public --ignore-scripts
