@@ -1,21 +1,23 @@
 # Changelog
 
-## 2.0.0 (unreleased)
+## 2.0.0
+
+Version 2 supports NestJS 12 and ships as ESM only. If your application still uses NestJS 8–10 or needs the CommonJS build, stay on 1.2.4 until you migrate.
 
 ### Breaking changes
 
-- Target NestJS 12 and ship one ESM build. Use Node.js 22.12+ on the 22.x line, or Node.js 24+.
-- Pass `{ apiKey }` to `forRoot` and return it from factories. Missing, blank or non-string keys now fail during application initialization.
+- Use Node.js 22.12.0 or later on the 22.x line, or Node.js 24+. Import all public APIs from `@mindik/mailchimp-nestjs`. Deep imports are no longer available.
+- Pass `{ apiKey }` to `forRoot` and return it from factories. A missing, blank or non-string key now stops application startup. The module makes no network requests during initialization.
 - Use `MailchimpModuleOptions` for `forRoot`. `MailchimpOptions` now describes the object returned by `useFactory` or `createMailchimpOptions()`. Set `isGlobal` on the registration.
 - Replace `MailchimpAsyncOptions` with `MailchimpModuleAsyncOptions`. Choose exactly one of `useFactory`, `useClass` or `useExisting` in `forRootAsync`. Only `useFactory` accepts `inject`.
-- Inject the SDK directly with `@InjectMailchimp()` or `MAILCHIMP_TOKEN`. Removed `MailchimpService`, `instance()` and `pingPong()`. Call `client.users.ping()` instead.
-- Import from the package root. Deep imports, `MAILCHIMP_OPTIONS` and `connectionFactory` are no longer available.
+- Replace `MailchimpService.instance()` with the SDK client injected via `@InjectMailchimp()` or `@Inject(MAILCHIMP_TOKEN)`. Replace `client.pingPong()` with `client.users.ping()`.
+- The package no longer exports `MAILCHIMP_OPTIONS` or `connectionFactory`. Read the API key from your application configuration if you previously injected `MAILCHIMP_OPTIONS`.
 - The Transactional SDK range changed from `^1.0.59` to `~1.4.1`. For applications still using SDK 1.0.59, replace `whitelists.add`, `whitelists.list` and `whitelists.delete` with their `allowlists` equivalents. SDK 1.4.1 has no direct replacement for `urls.list`, `urls.search` or `urls.timeSeries`.
 
 ### Added
 
-- Optional `isGlobal: false` for module-scoped registration. Global registration remains the default.
+- Set `isGlobal: false` on `forRoot` or `forRootAsync` to keep a client local to the importing module. Registration remains global by default.
 - Examples for typing the injected client with a local interface or optional community SDK declarations.
 - Tests for Nest dependency injection, configuration and the npm tarball in a standalone ESM application.
 
-See the [migration guide](https://github.com/Mindik/mailchimp-nestjs#migrating-from-v1).
+See the [migration guide](README.md#migrating-from-v1).
