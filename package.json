@@ -60,7 +60,7 @@
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.7.1",
     "@nestjs/testing": "^12.7.1",
-    "@types/node": "^22.20.8",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "oxlint": "^1.98.0",
     "prettier": "^3.10.3",
