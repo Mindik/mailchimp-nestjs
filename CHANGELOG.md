@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.0
+
+- Pass a client name as the second argument to `forRoot` or `forRootAsync` and select a client with `@InjectMailchimp(name)` or `getMailchimpToken(name)`. The default token stays the same.
+- Use `sendMailchimp` and `sendMailchimpTemplate` to get per-recipient results and handle request failures as `MailchimpSendError` without exposing SDK request data.
+- Add a README example for sending a stored template with a PDF attachment.
+
 ## 2.0.0
 
 Version 2 supports NestJS 12 and ships as ESM only. If your application still uses NestJS 8–10 or needs the CommonJS build, stay on 1.2.4 until you migrate.

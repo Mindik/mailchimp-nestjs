@@ -10,6 +10,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Test, type TestingModuleOptions } from '@nestjs/testing';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
+  getMailchimpToken,
   InjectMailchimp,
   MAILCHIMP_TOKEN,
   MailchimpModule,
@@ -202,6 +203,79 @@ describe('module scope', () => {
       ).rejects.toThrow(/MAILCHIMP_TOKEN/);
     });
   }
+});
+
+describe('named clients', () => {
+  it('injects the default client and two named accounts into one service', async () => {
+    @Injectable()
+    class Accounts {
+      constructor(
+        @InjectMailchimp() readonly main: object,
+        @InjectMailchimp('eu') readonly eu: object,
+        @InjectMailchimp('us') readonly us: object,
+      ) {}
+    }
+
+    const app = await compile({
+      imports: [
+        MailchimpModule.forRoot({ apiKey: 'main-key' }),
+        MailchimpModule.forRoot({ apiKey: 'eu-key', isGlobal: false }, 'eu'),
+        MailchimpModule.forRootAsync(
+          {
+            useFactory: async () => ({ apiKey: 'us-key' }),
+          },
+          'us',
+        ),
+      ],
+      providers: [Accounts],
+    });
+
+    const { main, eu, us } = app.get(Accounts);
+    expect(getMailchimpToken()).toBe(MAILCHIMP_TOKEN);
+    expect(main).toBe(app.get(MAILCHIMP_TOKEN));
+    expect(eu).toBe(app.get(getMailchimpToken('eu')));
+    expect(us).toBe(app.get(getMailchimpToken('us')));
+    expect(main).toHaveProperty('apiKey', 'main-key');
+    expect(eu).toHaveProperty('apiKey', 'eu-key');
+    expect(us).toHaveProperty('apiKey', 'us-key');
+  });
+
+  it('does not expose a named account as the default client', async () => {
+    await expect(
+      compile({
+        imports: [MailchimpModule.forRoot({ apiKey: 'eu-key' }, 'eu')],
+        providers: [Consumer],
+      }),
+    ).rejects.toThrow(/MAILCHIMP_TOKEN/);
+  });
+
+  it.each(['', '  ', ' eu', 'eu ', null, 42])(
+    'rejects invalid name %# without echoing its value',
+    (name) => {
+      expect(() => {
+        // @ts-expect-error Exercise invalid inputs from JavaScript applications.
+        MailchimpModule.forRoot({ apiKey: 'test-key' }, name);
+      }).toThrow(
+        new Error(
+          'MailchimpModule: name must be a non-empty string without surrounding whitespace.',
+        ),
+      );
+    },
+  );
+
+  it('keeps an application config name separate from the injection token', async () => {
+    const config = { name: 'old-config', apiKey: 'test-key' };
+    for (const registration of [
+      MailchimpModule.forRoot(config),
+      MailchimpModule.forRootAsync({ useFactory: () => config }),
+    ]) {
+      const app = await compile({
+        imports: [registration],
+        providers: [Consumer],
+      });
+      expect(app.get(Consumer).client).toBe(app.get(MAILCHIMP_TOKEN));
+    }
+  });
 });
 
 describe('configuration errors', () => {

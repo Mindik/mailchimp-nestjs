@@ -1,6 +1,6 @@
 {
   "name": "@mindik/mailchimp-nestjs",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "A lightweight NestJS module for the Mailchimp Transactional API (Mandrill).",
   "author": "Anton Starenkov",
   "homepage": "https://github.com/Mindik/mailchimp-nestjs#readme",

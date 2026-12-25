@@ -4,7 +4,7 @@ import {
   Module,
 } from '@nestjs/common';
 import mailchimp from '@mailchimp/mailchimp_transactional';
-import { MAILCHIMP_TOKEN } from './mailchimp.constants.js';
+import { getMailchimpToken } from './mailchimp.constants.js';
 import type {
   MailchimpModuleAsyncOptions,
   MailchimpModuleOptions,
@@ -32,24 +32,24 @@ function createClient(options: MailchimpOptions) {
   return mailchimp(apiKey);
 }
 
-@Module({
-  providers: [
-    {
-      provide: MAILCHIMP_TOKEN,
-      useFactory: createClient,
-      inject: [MODULE_OPTIONS_TOKEN],
-    },
-  ],
-  exports: [MAILCHIMP_TOKEN],
-})
+@Module({})
 export class MailchimpModule {
-  static forRoot(options: MailchimpModuleOptions): DynamicModule {
+  static forRoot(
+    options: MailchimpModuleOptions,
+    name?: string,
+  ): DynamicModule {
     // Keep the key out of the serializable dynamic module metadata.
     const { apiKey, isGlobal } = options ?? {};
-    return this.forRootAsync({ isGlobal, useFactory: () => ({ apiKey }) });
+    return this.forRootAsync(
+      { isGlobal, useFactory: () => ({ apiKey }) },
+      name,
+    );
   }
 
-  static forRootAsync(options: MailchimpModuleAsyncOptions): DynamicModule {
+  static forRootAsync(
+    options: MailchimpModuleAsyncOptions,
+    name?: string,
+  ): DynamicModule {
     const strategies = [
       options?.useFactory,
       options?.useClass,
@@ -62,10 +62,22 @@ export class MailchimpModule {
       );
     }
 
+    const token = getMailchimpToken(name);
+    const registration = ConfigurableModuleClass.registerAsync(options);
+
     return {
-      ...ConfigurableModuleClass.registerAsync(options),
+      ...registration,
       module: this,
       global: options.isGlobal ?? true,
+      providers: [
+        ...(registration.providers ?? []),
+        {
+          provide: token,
+          useFactory: createClient,
+          inject: [MODULE_OPTIONS_TOKEN],
+        },
+      ],
+      exports: [token],
     };
   }
 }
