@@ -25,13 +25,13 @@ function run(args, cwd = dir) {
 try {
   run([npm, 'pack', '--pack-destination', dir], process.cwd());
 
-  const dependencies = { [pkg.name]: `file:./${archive}` };
-  for (const name of [
-    'reflect-metadata',
-    'rxjs',
-    '@types/node',
-    'typescript',
-  ]) {
+  const dependencies = {
+    [pkg.name]: `file:./${archive}`,
+    typescript:
+      process.env.TYPESCRIPT_CONSUMER_VERSION ||
+      lock.packages['node_modules/typescript'].version,
+  };
+  for (const name of ['reflect-metadata', 'rxjs', '@types/node']) {
     dependencies[name] = lock.packages[`node_modules/${name}`].version;
   }
   for (const name of ['@nestjs/common', '@nestjs/core']) {
@@ -40,6 +40,9 @@ try {
       lock.packages[`node_modules/${name}`].version;
   }
 
+  console.log(
+    `Testing ${archive} with NestJS ${dependencies['@nestjs/core']} and TypeScript ${dependencies.typescript}`,
+  );
   writeFileSync(
     join(dir, 'package.json'),
     JSON.stringify({ private: true, type: 'module', dependencies }),
