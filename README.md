@@ -4,7 +4,7 @@
 [![CI](https://github.com/Mindik/mailchimp-nestjs/actions/workflows/ci.yml/badge.svg)](https://github.com/Mindik/mailchimp-nestjs/actions/workflows/ci.yml)
 [![License](https://img.shields.io/npm/l/@mindik/mailchimp-nestjs.svg)](LICENSE)
 
-Inject the official [Mailchimp Transactional (Mandrill) client](https://github.com/mailchimp/mailchimp-transactional-node) into NestJS services. The module creates one client per registration and supports synchronous and asynchronous configuration.
+Inject the official [Mailchimp Transactional (Mandrill) client](https://github.com/mailchimp/mailchimp-transactional-node) into NestJS services. Use [named clients](#named-clients) for multiple accounts and [send a template with a PDF](#send-a-template-with-a-pdf) while keeping credentials out of errors.
 
 ## Installation
 
@@ -55,13 +55,11 @@ Define just the method your service calls. Replace `hello@example.com` with an a
 ```ts
 // email.service.ts
 import { Injectable } from '@nestjs/common';
-import { InjectMailchimp } from '@mindik/mailchimp-nestjs';
-
-interface RecipientStatus {
-  email: string;
-  status: string;
-  reject_reason?: string | null;
-}
+import {
+  InjectMailchimp,
+  sendMailchimp,
+  type MailchimpRecipient,
+} from '@mindik/mailchimp-nestjs';
 
 interface EmailClient {
   messages: {
@@ -72,7 +70,7 @@ interface EmailClient {
         subject: string;
         text: string;
       };
-    }): Promise<RecipientStatus[] | Error>;
+    }): Promise<MailchimpRecipient[] | Error>;
   };
 }
 
@@ -80,8 +78,8 @@ interface EmailClient {
 export class EmailService {
   constructor(@InjectMailchimp() private readonly client: EmailClient) {}
 
-  async sendWelcome(email: string) {
-    const result = await this.client.messages.send({
+  sendWelcome(email: string) {
+    return sendMailchimp(this.client, {
       message: {
         from_email: 'hello@example.com',
         to: [{ email }],
@@ -89,23 +87,80 @@ export class EmailService {
         text: 'Thanks for joining us.',
       },
     });
-
-    if (result instanceof Error) {
-      throw new Error('Mailchimp request failed');
-    }
-
-    return result.map(({ email, status, reject_reason }) => ({
-      email,
-      status,
-      reject_reason,
-    }));
   }
 }
 ```
 
-The SDK can **resolve** a request with an Axios error. Check the result before using it. A successful request can still contain rejected recipients, so inspect each status. The SDK adds the API key to the request body. Avoid logging that object or the raw error.
+### Handling send results
 
-`@InjectMailchimp()` is shorthand for `@Inject(MAILCHIMP_TOKEN)`. Both resolve the same SDK client.
+`sendMailchimp` and `sendMailchimpTemplate` request JSON for each send, even if a different format is configured. They copy the request before the SDK adds its API key. The SDK can resolve with an Axios error. Both helpers turn this, a thrown error or an unexpected response into a `MailchimpSendError` with an optional HTTP failure status (`error.status`). The original error and request stay out of the exception.
+
+Check [each recipient's status](https://mailchimp.com/developer/transactional/api/messages/send/). One request can return `sent`, `queued` or `scheduled` for some recipients and `rejected` or `invalid` for others. A refusal is a result with an optional `reject_reason`. Retrying the whole batch can send duplicates. Avoid logging addresses or the raw SDK client.
+
+## Named clients
+
+Keep the default registration for `@InjectMailchimp()` and add a second entry to the module's `imports` for billing.
+
+```ts
+MailchimpModule.forRootAsync(
+  {
+    useFactory: () => ({ apiKey: process.env.BILLING_MAILCHIMP_API_KEY ?? '' }),
+  },
+  'billing',
+);
+```
+
+Use `@InjectMailchimp('billing')` or `@Inject(getMailchimpToken('billing'))`. Both inject the original SDK client. A named registration only provides its own token. `getMailchimpToken()` returns the existing `MAILCHIMP_TOKEN`.
+
+Choose a unique, case-sensitive name without leading or trailing whitespace. Pass it as the second argument to `forRoot` or `forRootAsync`, for example `MailchimpModule.forRoot({ apiKey }, 'billing')`. Nest needs the name before it calls an async factory. SDK 1.4.1 shares the HTTP timeout across clients, so `setDefaultTimeoutMs()` affects every account.
+
+## Send a template with a PDF
+
+Create a [Transactional template](https://mailchimp.com/developer/transactional/api/messages/send-template/) named `invoice` with the merge tag `*|NUMBER|*`. Use the billing client above, set a verified sender and pass the PDF as a Node.js `Buffer`. Register `InvoiceService` in your module's `providers`.
+
+```ts
+import { Injectable } from '@nestjs/common';
+import {
+  InjectMailchimp,
+  sendMailchimpTemplate,
+} from '@mindik/mailchimp-nestjs';
+
+function invoice(email: string, number: string, pdf: Buffer) {
+  return {
+    template_name: 'invoice',
+    template_content: [],
+    message: {
+      from_email: 'billing@example.org',
+      to: [{ email }],
+      global_merge_vars: [{ name: 'NUMBER', content: number }],
+      attachments: [
+        {
+          type: 'application/pdf',
+          name: 'invoice.pdf',
+          content: pdf.toString('base64'),
+        },
+      ],
+    },
+  };
+}
+
+interface TemplateClient {
+  messages: {
+    sendTemplate(body: ReturnType<typeof invoice>): Promise<object>;
+  };
+}
+
+@Injectable()
+export class InvoiceService {
+  constructor(
+    @InjectMailchimp('billing') private readonly client: TemplateClient,
+  ) {}
+
+  send(email: string, number: string, pdf: Buffer) {
+    return sendMailchimpTemplate(this.client, invoice(email, number, pdf));
+  }
+}
+```
 
 ## Optional SDK types
 
@@ -115,43 +170,25 @@ For broader coverage, you can install the community declarations in your applica
 npm install -D @types/mailchimp__mailchimp_transactional
 ```
 
-Replace the two local interfaces with the type-only import below and use `ApiClient` in the constructor. The community declarations are versioned separately and may omit newer SDK methods or describe legacy endpoints.
+Replace `EmailClient` in the quick start with the type-only import below and use `ApiClient` in the constructor. The community declarations are versioned separately and may omit newer SDK methods or describe legacy endpoints.
 
 ```ts
 import type { ApiClient } from '@mailchimp/mailchimp_transactional';
 ```
 
-With `ApiClient`, you can add methods like these to `EmailService` to [check connectivity](https://mailchimp.com/developer/transactional/api/users/ping/) and [send a template](https://mailchimp.com/developer/transactional/api/messages/send-template).
+With `ApiClient`, you can also call SDK methods directly, for example to [check connectivity](https://mailchimp.com/developer/transactional/api/users/ping/).
 
 ```ts
 async isConnected() {
   return (await this.client.users.ping()) === 'PONG!';
 }
-
-async sendTemplate(email: string) {
-  const result = await this.client.messages.sendTemplate({
-    template_name: 'welcome',
-    template_content: [],
-    message: {
-      from_email: 'hello@example.com',
-      to: [{ email }],
-      global_merge_vars: [{ name: 'FIRSTNAME', content: 'Alex' }],
-    },
-  });
-
-  if (result instanceof Error) {
-    throw new Error('Mailchimp request failed');
-  }
-
-  return result;
-}
 ```
 
-The examples assume the SDK's default JSON format. If you change `outputFormat` or call `setDefaultOutputFormat()`, parse and validate the alternative response format separately.
+Direct SDK calls keep their original behavior. If you change `outputFormat` or call `setDefaultOutputFormat()` to request another format, use the SDK directly and validate the response before using it.
 
 ## Configuration
 
-Registration is global by default. To limit access to modules importing the registration, set `isGlobal: false` on `forRoot` or `forRootAsync`. If you use multiple accounts, register each client locally in its own module. SDK 1.4.1 shares its HTTP timeout across clients, so calling `setDefaultTimeoutMs()` on one client also affects the others.
+Registration is global by default. To limit access to modules importing the registration, set `isGlobal: false` on `forRoot` or `forRootAsync`.
 
 Missing, blank or non-string keys fail at startup. The module makes no network requests during initialization. Use `client.users.ping()` to verify the key with Mailchimp.
 
@@ -268,13 +305,6 @@ To reproduce the compatibility check, run this command on Node.js 22.12.0. The o
 ```sh
 NEST_CONSUMER_VERSION=12.0.1 TYPESCRIPT_CONSUMER_VERSION=6.0.3 npm run test:consumer
 ```
-
-### Releasing to npm
-
-1. Enable 2FA on your npm account. Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for `@mindik/mailchimp-nestjs` with GitHub Actions, repository `Mindik/mailchimp-nestjs` and workflow `publish.yml`. Leave **Environment name** blank and both **Allow npm publish** and **Allow npm dist-tag** unchecked.
-2. Merge the version and changelog changes into `main`. As the repository owner, publish a stable GitHub Release from `main` with a tag matching `package.json`, such as `v2.0.0`.
-3. Check the [release workflow](https://github.com/Mindik/mailchimp-nestjs/actions/workflows/publish.yml). It runs CI and stages the tested tarball on npm for review. Prereleases are skipped.
-4. Open [Staged Packages](https://docs.npmjs.com/staged-publishing/#review-a-staged-package) in your npm account settings. Match the package name, version and SHA-1 checksum against the workflow summary, then click **Approve** and confirm with 2FA. The version becomes public only after approval.
 
 ## License
 

@@ -11,9 +11,11 @@ class Config implements MailchimpOptionsFactory {
   }
 }
 
-MailchimpModule.forRootAsync({ useClass: Config, isGlobal: false });
+MailchimpModule.forRootAsync({ useClass: Config, isGlobal: false }, 'eu');
 MailchimpModule.forRootAsync({ useExisting: Config });
 
+// @ts-expect-error Client names are strings.
+MailchimpModule.forRoot({ apiKey: 'test-key' }, 42);
 // @ts-expect-error The API key is required.
 MailchimpModule.forRoot({});
 // @ts-expect-error The API key must be a string.

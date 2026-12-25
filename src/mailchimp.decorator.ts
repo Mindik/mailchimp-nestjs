@@ -1,4 +1,5 @@
 import { Inject } from '@nestjs/common';
-import { MAILCHIMP_TOKEN } from './mailchimp.constants.js';
+import { getMailchimpToken } from './mailchimp.constants.js';
 
-export const InjectMailchimp = () => Inject(MAILCHIMP_TOKEN);
+export const InjectMailchimp = (name?: string) =>
+  Inject(getMailchimpToken(name));
