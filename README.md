@@ -259,6 +259,12 @@ npm run test:consumer
 
 The consumer test builds and packs the library, installs the tarball into a temporary project, compiles it with strict TypeScript and starts a Nest application context. It requires npm registry access. Tests use placeholder keys and never send email.
 
+By default, the test app uses the NestJS and TypeScript versions in `package-lock.json`. To reproduce the compatibility check on Node.js 22.12.0, run the following command. The library still builds with the project's compiler.
+
+```sh
+NEST_CONSUMER_VERSION=12.0.1 TYPESCRIPT_CONSUMER_VERSION=6.0.3 npm run test:consumer
+```
+
 ### Releasing to npm
 
 1. Enable 2FA on your npm account. Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for `@mindik/mailchimp-nestjs` with GitHub Actions, repository `Mindik/mailchimp-nestjs` and workflow `publish.yml`. Leave **Environment name** blank and both **Allow npm publish** and **Allow npm dist-tag** unchecked.

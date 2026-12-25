@@ -38,6 +38,7 @@ jobs:
         env:
           # 12.0.0 of @nestjs/core declares an incompatible Nest 11 peer.
           NEST_CONSUMER_VERSION: ${{ matrix.node == '22.12.0' && '12.0.1' || '' }}
+          TYPESCRIPT_CONSUMER_VERSION: ${{ matrix.node == '22.12.0' && '6.0.3' || '' }}
           NPM_PACK_DESTINATION: ${{ runner.temp }}
       - name: Save tested release package
         if: github.event_name == 'release' && matrix.node == '24'
