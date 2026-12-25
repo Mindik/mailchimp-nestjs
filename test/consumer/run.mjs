@@ -25,13 +25,15 @@ function run(args, cwd = dir) {
 try {
   run([npm, 'pack', '--pack-destination', dir], process.cwd());
 
+  const nodeMajor = process.versions.node.split('.')[0];
   const dependencies = {
     [pkg.name]: `file:./${archive}`,
+    '@types/node': nodeMajor,
     typescript:
       process.env.TYPESCRIPT_CONSUMER_VERSION ||
       lock.packages['node_modules/typescript'].version,
   };
-  for (const name of ['reflect-metadata', 'rxjs', '@types/node']) {
+  for (const name of ['reflect-metadata', 'rxjs']) {
     dependencies[name] = lock.packages[`node_modules/${name}`].version;
   }
   for (const name of ['@nestjs/common', '@nestjs/core']) {
@@ -40,9 +42,6 @@ try {
       lock.packages[`node_modules/${name}`].version;
   }
 
-  console.log(
-    `Testing ${archive} with NestJS ${dependencies['@nestjs/core']} and TypeScript ${dependencies.typescript}`,
-  );
   writeFileSync(
     join(dir, 'package.json'),
     JSON.stringify({ private: true, type: 'module', dependencies }),
@@ -59,6 +58,15 @@ try {
     '--no-audit',
     '--no-fund',
   ]);
+
+  const nodeTypes = JSON.parse(
+    readFileSync(join(dir, 'node_modules/@types/node/package.json'), 'utf8'),
+  ).version;
+  assert.equal(nodeTypes.split('.')[0], nodeMajor);
+  console.log(
+    `Testing ${archive} on Node.js ${process.versions.node} with @types/node ${nodeTypes}, NestJS ${dependencies['@nestjs/core']} and TypeScript ${dependencies.typescript}`,
+  );
+
   const root = join(dir, 'node_modules', pkg.name);
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   assert.deepEqual(Object.keys(manifest.dependencies), [

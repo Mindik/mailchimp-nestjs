@@ -41,8 +41,8 @@ jobs:
           name: npm-package
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          # Node 24.18.0 bundles npm 11.16.0. Staging requires npm 11.15.0 or later.
-          node-version: '^24.18.0'
+          # Node 26.15.0 bundles npm 11.21.3. Staging requires npm 11.15.0 or later.
+          node-version: '^26.15.0'
           check-latest: true
           package-manager-cache: false
       - name: Stage the tested tarball for approval on npm
