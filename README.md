@@ -248,6 +248,8 @@ The SDK dependency changed from `^1.0.59` to `~1.4.1`. If your lockfile still us
 
 ## Development
 
+Use Node.js 26 for development. If you use nvm, run `nvm use` in the project directory.
+
 ```sh
 npm ci
 npm run lint
@@ -259,7 +261,9 @@ npm run test:consumer
 
 The consumer test builds and packs the library, installs the tarball into a temporary project, compiles it with strict TypeScript and starts a Nest application context. It requires npm registry access. Tests use placeholder keys and never send email.
 
-By default, the test app uses the NestJS and TypeScript versions in `package-lock.json`. To reproduce the compatibility check on Node.js 22.12.0, run the following command. The library still builds with the project's compiler.
+The library builds with `@types/node` 22. The test app installs the major version of `@types/node` that matches its Node.js runtime. NestJS and TypeScript default to the versions in `package-lock.json`.
+
+To reproduce the compatibility check, run this command on Node.js 22.12.0. The overrides apply only to the test app.
 
 ```sh
 NEST_CONSUMER_VERSION=12.0.1 TYPESCRIPT_CONSUMER_VERSION=6.0.3 npm run test:consumer
